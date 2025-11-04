@@ -1,0 +1,786 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Black Friday - EXCLUSIVE OFFER</title>
+    <!-- 1. Load Tailwind CSS --><script src="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. Load Google Font --><link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <!-- 3. Load Leaflet Map CSS --><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+     crossorigin=""/>
+
+    <!-- 4. Custom Styles and Animations --><style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0a0a0a;
+            color: white;
+            overflow: hidden; /* Prevents scrollbars during transitions */
+        }
+
+        /* --- Helper for Page Transitions --- */
+        .page {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            transition: opacity 0.7s ease-in-out, transform 0.7s ease-in-out;
+            overflow-y: auto;
+        }
+
+        .page.hidden {
+            opacity: 0;
+            transform: scale(0.98);
+            pointer-events: none;
+            display: none; /* We'll toggle this with JS to ensure it's fully hidden */
+        }
+
+        /* --- Landing Page Timer Styling --- */
+        #timer-display span {
+            display: inline-block;
+            min-width: 1.5em;
+            font-weight: 900;
+        }
+        #timer-display small {
+            font-size: 0.25em;
+            font-weight: 700;
+            margin-left: 0.2em;
+            opacity: 0.7;
+            vertical-align: middle;
+        }
+        
+        /* --- Beeping Offer Badge --- */
+        .offer-badge {
+            animation: pulse-deep 1.5s infinite;
+        }
+        @keyframes pulse-deep {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
+            }
+            70% {
+                opacity: 0.9;
+                transform: scale(1.05);
+                box-shadow: 0 0 10px 15px rgba(220, 38, 38, 0);
+            }
+        }
+
+        /* --- Cart Count Animation --- */
+        #cart-count {
+            transition: transform 0.3s ease-out;
+        }
+
+        /* --- Flying Image Animation Placeholder --- */
+        .fly-to-cart {
+            position: fixed;
+            z-index: 30; /* Set to 30 to fly UNDER the header (z-50) */
+            transition: all 1s cubic-bezier(0.5, -0.01, 0.83, 0.67);
+            border-radius: 0.5rem;
+            object-fit: cover;
+        }
+        
+        /* --- Leaflet Map Styling --- */
+        #map {
+            z-index: 10;
+        }
+        /* Make Leaflet tiles a bit darker for the theme */
+        .leaflet-tile-pane {
+            filter: brightness(0.7) contrast(1.1);
+        }
+
+        /* --- Animated Success Checkmark --- */
+        .success-animation {
+            width: 150px;
+            height: 150px;
+        }
+        .checkmark__circle {
+            stroke-dasharray: 166;
+            stroke-dashoffset: 166;
+            stroke-width: 3;
+            stroke-miterlimit: 10;
+            stroke: #facc15; /* yellow-400 */
+            fill: none;
+            animation: stroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+        }
+        .checkmark {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            display: block;
+            stroke-width: 3;
+            stroke: #fff;
+            stroke-miterlimit: 10;
+            margin: 0 auto;
+            box-shadow: inset 0px 0px 0px #facc15;
+            animation: fill .4s ease-in-out .4s forwards, scale .3s ease-in-out .9s both;
+        }
+        .checkmark__check {
+            transform-origin: 50% 50%;
+            stroke-dasharray: 48;
+            stroke-dashoffset: 48;
+            animation: stroke 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.8s forwards;
+        }
+        @keyframes stroke {
+            100% { stroke-dashoffset: 0; }
+        }
+        @keyframes scale {
+            0%, 100% { transform: none; }
+            50% { transform: scale3d(1.1, 1.1, 1); }
+        }
+        @keyframes fill {
+            100% { box-shadow: inset 0px 0px 0px 80px #facc15; }
+        }
+
+        /* --- Confetti Canvas --- */
+        #confetti-canvas {
+            pointer-events: none;
+        }
+
+        /* --- TAKE NOW Button Styling (Brighter) --- */
+        .buy-btn {
+            /* Brighter gradient */
+            background: linear-gradient(135deg, #fde047 0%, #facc15 100%);
+            position: relative;
+            overflow: hidden;
+            /* Brighter shadow */
+            box-shadow: 0 10px 20px rgba(253, 224, 71, 0.3), 0 0 0 3px #fde047 inset; 
+            background-image: url("data:image/svg+xml,%3Csvg width='6' height='6' viewBox='0 0 6 6' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23000000' fill-opacity='0.1'%3E%3Cpath d='M3 0L0 3L3 6L6 3L3 0ZM3 2L4 3L3 4L2 3L3 2Z'/%3E%3C/g%3E%3C/svg%3E"); /* Subtle pattern */
+        }
+        .buy-btn:hover {
+            transform: translateY(-3px) scale(1.02);
+            /* Brighter hover shadow */
+            box-shadow: 0 15px 30px rgba(253, 224, 71, 0.4), 0 0 0 3px #fde047 inset;
+        }
+        /* Removing old helper classes as they are no longer needed */
+        .strikethrough-text { }
+        .main-text { }
+
+        /* --- Success Page Text Animation --- */
+        .fade-in-up {
+            animation: fadeInUp 0.8s ease-out 1.2s forwards;
+            opacity: 0;
+        }
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-black text-white">
+
+    <!-- 
+      PAGE 1: LANDING / TIMER 
+    --><div id="landingPage" class="page flex flex-col items-center justify-center p-6 text-center bg-black">
+        <h1 class="text-3xl md:text-5xl font-bold text-yellow-400 mb-4 animate-pulse">EXCLUSIVE OFFER ENDS IN</h1>
+        
+        <div id="timer-display" class="text-4xl sm:text-5xl md:text-7xl lg:text-9xl font-mono text-white mb-12
+                                     flex flex-row flex-nowrap justify-center items-center"
+             aria-live="polite" aria-atomic="true">
+            <!-- Timer will be injected here by JS --><span>00<small>d</small></span>:<span>00<small>h</small></span>:<span>01<small>m</small></span>:<span>30<small>s</small></span>
+        </div>
+
+        <button id="offer-btn" class="text-xl sm:text-2xl font-black bg-yellow-400 text-black py-4 px-12 sm:py-5 sm:px-16 rounded-lg shadow-2xl shadow-yellow-400/30
+                                       transition-all duration-300 ease-in-out
+                                       hover:bg-yellow-300 hover:shadow-yellow-300/50 hover:scale-105
+                                       animate-pulse">
+            RECEIVE IPHONE OFFER
+        </button>
+    </div>
+
+    <!-- 
+      PAGE 2: STORE
+    --><div id="storePage" class="page hidden bg-gray-950">
+        <!-- Header: Transparent, z-50 to be on top of flying image (z-30) --><header class="fixed top-0 left-0 right-0 z-50 p-4 sm:p-8">
+            <div class="container mx-auto max-w-7xl flex items-center justify-between relative">
+                <!-- Store Timer --><div class="absolute inset-x-0 top-0 flex justify-center pointer-events-none">
+                    <div id="store-timer-container" class="flex flex-col items-center pointer-events-auto mt-2"> <span class="text-sm text-red-500 uppercase font-bold tracking-wider mb-1 drop-shadow-lg">TIME LEFT!</span>
+                        <div id="store-timer" class="text-4xl sm:text-5xl md:text-6xl font-mono font-black text-red-500 animate-pulse drop-shadow-xl">
+                            01:30
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Cart Icon --><div class="ml-auto"> <div id="cart-icon-container" class="relative cursor-pointer p-2 rounded-full hover:bg-gray-800 transition-colors">
+                        <!-- This div is the target for the fly animation --><div id="cart-fly-target" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+                        
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 sm:h-12 sm:w-12 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <span id="cart-count" class="absolute bg-red-600 -top-1 -right-1 w-7 h-7 text-xs sm:-top-2 sm:-right-2 sm:w-8 sm:h-8 sm:text-sm font-bold rounded-full flex items-center justify-center
+                                                     border-2 border-gray-950 transform scale-0">
+                            0
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Product Grid: Adjusted padding-top (pt-40 sm:pt-48) --><main class="pt-40 sm:pt-48 pb-16">
+            <div class="container mx-auto max-w-7xl p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-10">
+                
+                <!-- Product Card 1 --><div class="product-card bg-gray-900 rounded-2xl shadow-2xl overflow-hidden
+                            border border-gray-800 transition-all duration-300 hover:border-yellow-400 hover:shadow-yellow-400/10">
+                    <div class="relative w-full h-72"> <img src="https://cdn0.it4profit.com/s3size/el:t/rt:fill/w:512/plain/s3://cms/product/2d/22/2d22e5e521d6491cf0dd8c0c8a47f2eb/250915140013863146.webp" 
+                             alt="iPhone 17 Pro Max, Cosmic Orange" class="w-full h-full object-cover"
+                             onerror="this.src='https://placehold.co/600x600/1a1a1a/facc15?text=Image+Not+Found'">
+                        <div class="offer-badge absolute top-4 left-4 bg-red-600 text-white text-sm font-bold px-4 py-1 rounded-full shadow-lg">
+                            Exclusive Offer
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-2xl sm:text-3xl font-bold text-center mb-4 text-white">iPhone 17 Pro Max</h3>
+                        <div class="text-center mb-2">
+                            <span class="text-lg text-gray-400 line-through">BUY NOW</span>
+                        </div>
+                        <button class="buy-btn add-to-cart-btn w-full relative text-white text-xl sm:text-2xl font-black py-4 rounded-lg
+                                       transition-all duration-300">
+                            TAKE NOW
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Product Card 2 --><div class="product-card bg-gray-900 rounded-2xl shadow-2xl overflow-hidden
+                            border border-gray-800 transition-all duration-300 hover:border-yellow-400 hover:shadow-yellow-400/10">
+                    <div class="relative w-full h-72">
+                        <img src="https://cdn0.it4profit.com/s3size/el:t/rt:fill/w:512/plain/s3://cms/product/da/d5/dad5ba5bcce04d50f963570caa794cec/250915140019411801.webp" 
+                             alt="iPhone Air, Sky Blue" class="w-full h-full object-cover"
+                             onerror="this.src='https://placehold.co/600x600/1a1a1a/facc15?text=Image+Not+Found'">
+                        <div class="offer-badge absolute top-4 left-4 bg-red-600 text-white text-sm font-bold px-4 py-1 rounded-full shadow-lg">
+                            Exclusive Offer
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-2xl sm:text-3xl font-bold text-center mb-4 text-white">iPhone Air</h3>
+                        <div class="text-center mb-2">
+                            <span class="text-lg text-gray-400 line-through">BUY NOW</span>
+                        </div>
+                        <button class="buy-btn add-to-cart-btn w-full relative text-white text-xl sm:text-2xl font-black py-4 rounded-lg
+                                       transition-all duration-300">
+                            TAKE NOW
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Product Card 3 --><div class="product-card bg-gray-900 rounded-2xl shadow-2xl overflow-hidden
+                            border border-gray-800 transition-all duration-300 hover:border-yellow-400 hover:shadow-yellow-400/10">
+                    <div class="relative w-full h-72">
+                        <img src="https://cdn0.it4profit.com/s3size/el:t/rt:fill/w:512/plain/s3://cms/product/1f/79/1f792112fae1a356bfa49ed9b464803f/250331120209977245.webp" 
+                             alt="iPhone 16 Plus, Teal" class="w-full h-full object-cover"
+                             onerror="this.src='https://placehold.co/600x600/1a1a1a/facc15?text=Image+Not+Found'">
+                        <div class="offer-badge absolute top-4 left-4 bg-red-600 text-white text-sm font-bold px-4 py-1 rounded-full shadow-lg">
+                            Exclusive Offer
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-2xl sm:text-3xl font-bold text-center mb-4 text-white">iPhone 16 Plus</h3>
+                        <div class="text-center mb-2">
+                            <span class="text-lg text-gray-400 line-through">BUY NOW</span>
+                        </div>
+                        <button class="buy-btn add-to-cart-btn w-full relative text-white text-xl sm:text-2xl font-black py-4 rounded-lg
+                                       transition-all duration-300">
+                            TAKE NOW
+                        </button>
+</div>
+                </div>
+
+                <!-- Product Card 4 --><div class="product-card bg-gray-900 rounded-2xl shadow-2xl overflow-hidden
+                            border border-gray-800 transition-all duration-300 hover:border-yellow-400 hover:shadow-yellow-400/10">
+                    <div class="relative w-full h-72">
+                        <img src="https://cdn0.it4profit.com/s3size/el:t/rt:fill/w:512/plain/s3://cms/product/a0/98/a0984fe41fc335f8195bc46eb02762e1/250331120132866795.webp" 
+                             alt="iPhone 16, Pink" class="w-full h-full object-cover"
+                             onerror="this.src='https://placehold.co/600x600/1a1a1a/facc15?text=Image+Not+Found'">
+                        <div class="offer-badge absolute top-4 left-4 bg-red-600 text-white text-sm font-bold px-4 py-1 rounded-full shadow-lg">
+                            Exclusive Offer
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-2xl sm:text-3xl font-bold text-center mb-4 text-white">iPhone 16</h3>
+                        <div class="text-center mb-2">
+                            <span class="text-lg text-gray-400 line-through">BUY NOW</span>
+                        </div>
+                        <button class="buy-btn add-to-cart-btn w-full relative text-white text-xl sm:text-2xl font-black py-4 rounded-lg
+                                       transition-all duration-300">
+                            TAKE NOW
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Product Card 5 --><div class="product-card bg-gray-900 rounded-2xl shadow-2xl overflow-hidden
+                            border border-gray-800 transition-all duration-300 hover:border-yellow-400 hover:shadow-yellow-400/10">
+                    <div class="relative w-full h-72">
+                        <img src="https://cdn0.it4profit.com/s3size/el:t/rt:fill/w:512/plain/s3://cms/product/36/04/36042240a015dd0af9eed4b7fa1177bf/250331120254112650.webp" 
+                             alt="iPhone 16e, White" class="w-full h-full object-cover"
+                             onerror="this.src='https://placehold.co/600x600/1a1a1a/facc15?text=Image+Not+Found'">
+                        <div class="offer-badge absolute top-4 left-4 bg-red-600 text-white text-sm font-bold px-4 py-1 rounded-full shadow-lg">
+                            Exclusive Offer
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-2xl sm:text-3xl font-bold text-center mb-4 text-white">iPhone 16e</h3>
+                        <div class="text-center mb-2">
+                            <span class="text-lg text-gray-400 line-through">BUY NOW</span>
+                        </div>
+                        <button class="buy-btn add-to-cart-btn w-full relative text-white text-xl sm:text-2xl font-black py-4 rounded-lg
+                                       transition-all duration-300">
+                            TAKE NOW
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Product Card 6 (NEW) --><div class="product-card bg-gray-900 rounded-2xl shadow-2xl overflow-hidden
+                            border border-gray-800 transition-all duration-300 hover:border-yellow-400 hover:shadow-yellow-400/10">
+                    <div class="relative w-full h-72">
+                        <img src="https://cdn0.it4profit.com/s3size/el:t/rt:fill/w:512/plain/s3://cms/product/dd/e3/dde3e0f4b53af14a845261f4d49a3e32/250331120218624932.webp" 
+                             alt="iPhone 16, Black" class="w-full h-full object-cover"
+                             onerror="this.src='https://placehold.co/600x600/1a1a1a/facc15?text=Image+Not+Found'">
+                        <div class="offer-badge absolute top-4 left-4 bg-red-600 text-white text-sm font-bold px-4 py-1 rounded-full shadow-lg">
+                            Exclusive Offer
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-2xl sm:text-3xl font-bold text-center mb-4 text-white">iPhone 16 Black</h3>
+                        <div class="text-center mb-2">
+                            <span class="text-lg text-gray-400 line-through">BUY NOW</span>
+                        </div>
+                        <button class="buy-btn add-to-cart-btn w-full relative text-white text-xl sm:text-2xl font-black py-4 rounded-lg
+                                       transition-all duration-300">
+                            TAKE NOW
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Product Card 7 (NEW) --><div class="product-card bg-gray-900 rounded-2xl shadow-2xl overflow-hidden
+                            border border-gray-800 transition-all duration-300 hover:border-yellow-400 hover:shadow-yellow-400/10">
+                    <div class="relative w-full h-72">
+                        <img src="https://cdn0.it4profit.com/s3size/el:t/rt:fill/w:512/plain/s3://cms/product/cb/ee/cbee63a408df2243350295319090528c/250331120147977088.webp" 
+                             alt="iPhone 16, White" class="w-full h-full object-cover"
+                             onerror="this.src='https://placehold.co/600x600/1a1a1a/facc15?text=Image+Not+Found'">
+                        <div class="offer-badge absolute top-4 left-4 bg-red-600 text-white text-sm font-bold px-4 py-1 rounded-full shadow-lg">
+                            Exclusive Offer
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-2xl sm:text-3xl font-bold text-center mb-4 text-white">iPhone 16 White</h3>
+                        <div class="text-center mb-2">
+                            <span class="text-lg text-gray-400 line-through">BUY NOW</span>
+                        </div>
+                        <button class="buy-btn add-to-cart-btn w-full relative text-white text-xl sm:text-2xl font-black py-4 rounded-lg
+                                       transition-all duration-300">
+                            TAKE NOW
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Product Card 8 (NEW) --><div class="product-card bg-gray-900 rounded-2xl shadow-2xl overflow-hidden
+                            border border-gray-800 transition-all duration-300 hover:border-yellow-400 hover:shadow-yellow-400/10">
+                    <div class="relative w-full h-72">
+                        <img src="https://cdn0.it4profit.com/s3size/el:t/rt:fill/w:512/plain/s3://cms/product/1c/b7/1cb7dde1aa311fb4a6f021c1ddf67f87/250331120207875455.webp" 
+                             alt="iPhone 15, Green" class="w-full h-full object-cover"
+                             onerror="this.src='https://placehold.co/600x600/1a1a1a/facc15?text=Image+Not+Found'">
+                        <div class="offer-badge absolute top-4 left-4 bg-red-600 text-white text-sm font-bold px-4 py-1 rounded-full shadow-lg">
+                            Exclusive Offer
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-2xl sm:text-3xl font-bold text-center mb-4 text-white">iPhone 15 Green</h3>
+                        <div class="text-center mb-2">
+                            <span class="text-lg text-gray-400 line-through">BUY NOW</span>
+                        </div>
+                        <button class="buy-btn add-to-cart-btn w-full relative text-white text-xl sm:text-2xl font-black py-4 rounded-lg
+                                       transition-all duration-300">
+                            TAKE NOW
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Product Card 9 (NEW) --><div class="product-card bg-gray-900 rounded-2xl shadow-2xl overflow-hidden
+                            border border-gray-800 transition-all duration-300 hover:border-yellow-400 hover:shadow-yellow-400/10">
+                    <div class="relative w-full h-72">
+                        <img src="https://cdn0.it4profit.com/s3size/el:t/rt:fill/w:512/plain/s3://cms/product/e4/58/e458539c0fe925219acf33c2c3cc23ee/250409160019013245.webp" 
+                             alt="iPhone 15 Plus, Yellow" class="w-full h-full object-cover"
+                             onerror="this.src='https://placehold.co/600x600/1a1a1a/facc15?text=Image+Not+Found'">
+                        <div class="offer-badge absolute top-4 left-4 bg-red-600 text-white text-sm font-bold px-4 py-1 rounded-full shadow-lg">
+                            Exclusive Offer
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-2xl sm:text-3xl font-bold text-center mb-4 text-white">iPhone 15 Plus</h3>
+                        <div class="text-center mb-2">
+                            <span class="text-lg text-gray-400 line-through">BUY NOW</span>
+                        </div>
+                        <button class="buy-btn add-to-cart-btn w-full relative text-white text-xl sm:text-2xl font-black py-4 rounded-lg
+                                       transition-all duration-300">
+                            TAKE NOW
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+    
+    <!-- 
+      PAGE 3: CHECKOUT
+    --><div id="checkoutPage" class="page hidden flex items-center justify-center p-6 bg-gradient-to-br from-gray-950 to-black">
+        <div class="bg-gray-900 p-6 sm:p-8 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-800">
+            <h2 class="text-3xl sm:text-4xl font-black text-center text-yellow-400 mb-8">Secure Your Offer</h2>
+            <form id="checkout-form">
+                <div class="mb-6">
+                    <label for="name" class="block text-sm font-bold text-gray-300 mb-2">Full Name</label>
+                    <input type="text" id="name" name="name" required
+                           class="w-full p-4 bg-gray-800 border border-gray-700 rounded-lg text-white
+                                  focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:border-transparent">
+                </div>
+
+                <div class="mb-8">
+                    <label class="block text-sm font-bold text-gray-300 mb-2">Delivery Address</label>
+                    <!-- Real Interactive Map --><div id="map" class="w-full h-64 bg-gray-800 border-2 border-gray-700 rounded-lg"></div>
+                    <!-- Removed the feedback text element --></div>
+
+                <button type="submit" 
+                        class="buy-btn w-full relative text-white text-lg sm:text-xl font-black py-4 rounded-lg
+                               transition-all duration-300 hover:scale-105">
+                    PROCEED
+                </button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- 
+      PAGE 4: SUCCESS
+    --><div id="successPage" class="page hidden flex flex-col items-center justify-center p-6 text-center bg-gradient-to-tr from-black via-gray-900 to-black">
+        
+        <!-- Confetti Canvas --><canvas id="confetti-canvas" class="absolute top-0 left-0 w-full h-full z-10"></canvas>
+        
+        <div class="relative z-20 flex flex-col items-center justify-center">
+            <!-- Animated Checkmark --><div class="success-animation">
+                <svg class="checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+                    <circle class="checkmark__circle" cx="26" cy="26" r="25" fill="none"/>
+                    <path class="checkmark__check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+                </svg>
+            </div>
+            
+            <h1 class="text-2xl sm:text-4xl md:text-5xl font-black text-yellow-400 mt-8 mb-4 fade-in-up">CONGRATULATIONS!</h1>
+            <p class="text-lg sm:text-xl text-gray-300 max-w-md fade-in-up" style="animation-delay: 1.4s;">
+                Your exclusive offer has been secured. Your new iPhone is on its way!
+            </p>
+        </div>
+    </div>
+
+
+    <!-- 
+      JAVASCRIPT
+    -->
+    <!-- 1. Load Leaflet Map JS --><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+     crossorigin=""></script>
+
+    <!-- 2. Main Application JS --><script>
+        // --- DOM Selectors ---
+        const $ = (selector) => document.querySelector(selector);
+        const $$ = (selector) => document.querySelectorAll(selector);
+
+        const pages = {
+            landing: $('#landingPage'),
+            store: $('#storePage'),
+            checkout: $('#checkoutPage'),
+            success: $('#successPage')
+        };
+        
+        const offerBtn = $('#offer-btn');
+        const timerDisplay = $('#timer-display');
+        const storeTimerDisplay = $('#store-timer');
+        const cartIconBtn = $('#cart-icon-container');
+        const cartCountDisplay = $('#cart-count');
+        const cartFlyTarget = $('#cart-fly-target');
+        const checkoutForm = $('#checkout-form');
+        const mapContainer = $('#map');
+        // const mapFeedback = $('#map-feedback'); // Removed
+        const confettiCanvas = $('#confetti-canvas');
+        
+        let cartCount = 0;
+        let timeRemaining = 90; // 1 minute 30 seconds
+        let timerInterval = null;
+
+        // --- Map Variables ---
+        let map = null;
+        let marker = null;
+        let selectedLocation = null;
+
+        // --- Page Navigation ---
+        function showPage(pageId) {
+            Object.values(pages).forEach(page => {
+                page.classList.add('hidden'); // Add hidden first
+                page.classList.add('opacity-0');
+            });
+            
+            const targetPage = pages[pageId];
+            targetPage.classList.remove('hidden'); // Remove hidden
+            
+            // Short delay to allow 'display' to apply before transitioning opacity
+            setTimeout(() => {
+                targetPage.classList.remove('opacity-0');
+            }, 50);
+
+            // Special actions for pages
+            if (pageId === 'success') {
+                startConfetti();
+            }
+            // Initialize map only once when checkout page is shown
+            if (pageId === 'checkout' && !map) {
+                initMap();
+            }
+        }
+
+        // --- Timer Logic ---
+        function updateTimer() {
+            if (timeRemaining <= 0) {
+                clearInterval(timerInterval);
+                timerDisplay.innerHTML = `<div class="text-red-600">OFFER EXPIRED</div>`;
+                storeTimerDisplay.textContent = "EXPIRED";
+                storeTimerDisplay.classList.add('text-red-600');
+                storeTimerDisplay.classList.remove('text-red-500');
+                offerBtn.disabled = true;
+                offerBtn.textContent = "OFFER EXPIRED";
+                offerBtn.classList.add('bg-gray-700', 'cursor-not-allowed');
+                offerBtn.classList.remove('bg-yellow-400', 'animate-pulse');
+                return;
+            }
+
+            timeRemaining--;
+
+            const minutes = Math.floor(timeRemaining / 60);
+            const seconds = timeRemaining % 60;
+
+            const m = String(minutes).padStart(2, '0');
+            const s = String(seconds).padStart(2, '0');
+            
+            // Main timer
+            timerDisplay.innerHTML = `
+                <span>00<small>d</small></span>:<span>00<small>h</small></span>:<span>${m}<small>m</small></span>:<span>${s}<small>s</small></span>
+            `;
+            
+            // Store header timer
+            storeTimerDisplay.textContent = `${m}:${s}`;
+        }
+
+        // --- Add to Cart Animation ---
+        function addToCart(event) {
+            // 1. Get elements for animation
+            const button = event.currentTarget;
+            const card = button.closest('.product-card'); // This is now safe
+            
+            // Graceful exit if something still goes wrong
+            if (!card) {
+                console.error("Could not find parent .product-card for button:", button);
+                return;
+            }
+            
+            const img = card.querySelector('img');
+            
+            // Graceful exit if image not found
+            if (!img) {
+                console.error("Could not find img in card:", card);
+                return;
+            }
+            
+            const imgRect = img.getBoundingClientRect();
+            const cartRect = cartFlyTarget.getBoundingClientRect();
+
+            // 2. Create image clone
+            const clone = img.cloneNode(true);
+            clone.classList.add('fly-to-cart');
+            clone.style.left = `${imgRect.left}px`;
+            clone.style.top = `${imgRect.top}px`;
+            clone.style.width = `${imgRect.width}px`;
+            clone.style.height = `${imgRect.height}px`;
+
+            // document.body.appendChild(clone); // <-- OLD
+            pages.store.appendChild(clone); // <-- NEW: Appending to the store page
+ 
+            // 4. Animate clone to cart
+            setTimeout(() => {
+                clone.style.left = `${cartRect.left + cartRect.width / 2}px`;
+                clone.style.top = `${cartRect.top + cartRect.height / 2}px`;
+                clone.style.width = '20px';
+                clone.style.height = '20px';
+                clone.style.opacity = '0';
+                clone.style.transform = 'rotate(360deg) scale(0.2)';
+            }, 50); // Small delay to ensure styles apply
+
+            // 4. Update cart *after* animation finishes (1s transition + 50ms delay)
+            setTimeout(() => {
+                // 4a. Update cart count
+                cartCount++;
+                cartCountDisplay.textContent = cartCount;
+                cartCountDisplay.classList.remove('scale-0');
+                
+                // 4b. Add a little pop animation
+                cartCountDisplay.style.transform = 'scale(1.2)';
+                setTimeout(() => {
+                    cartCountDisplay.style.transform = 'scale(1)';
+                }, 150);
+
+                // 4c. Remove clone
+                clone.remove();
+            }, 1050); // Matches the 1s transition + 50ms delay
+        }
+        
+        // --- Map Initialization ---
+        function initMap() {
+            try {
+                // Set map to a default location (e.g., New York)
+                const defaultLatLng = [40.7128, -74.0060];
+                map = L.map('map').setView(defaultLatLng, 13);
+
+                // Add OpenStreetMap tile layer
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '© OpenStreetMap'
+                }).addTo(map);
+
+                // Add a default marker
+                marker = L.marker(defaultLatLng, { draggable: true }).addTo(map)
+                    .bindPopup('Your delivery location')
+                    .openPopup();
+                
+                // Update marker position on click
+                map.on('click', function(e) {
+                    selectedLocation = e.latlng;
+                    marker.setLatLng(e.latlng);
+                    // mapFeedback.classList.remove('hidden'); // Removed
+                    mapContainer.classList.add('border-yellow-400');
+                });
+
+                // Update selectedLocation when marker is dragged
+                marker.on('dragend', function(e) {
+                    selectedLocation = marker.getLatLng();
+                    // mapFeedback.classList.remove('hidden'); // Removed
+                    mapContainer.classList.add('border-yellow-400');
+                });
+
+            } catch (e) {
+                console.error("Error initializing map:", e);
+                mapContainer.innerHTML = "<p class='text-red-500 p-4'>Error loading map. Please check your connection.</p>";
+            }
+        }
+
+        // --- Confetti Logic ---
+        let particles = [];
+        const colors = ["#facc15", "#fde047", "#ffffff", "#eab308"];
+
+        function startConfetti() {
+            const ctx = confettiCanvas.getContext('2d');
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+            particles = [];
+            
+            for (let i = 0; i < 150; i++) {
+                particles.push(createParticle(ctx));
+            }
+            animateConfetti();
+        }
+
+        function createParticle(ctx) {
+            return {
+                x: Math.random() * ctx.canvas.width,
+                y: -10,
+                w: Math.random() * 10 + 5,
+                h: Math.random() * 10 + 5,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                opacity: 1,
+                speed: Math.random() * 3 + 2,
+                gravity: 0.1,
+                rotation: Math.random() * 360,
+                spin: (Math.random() - 0.5) * 10,
+            };
+        }
+
+        function animateConfetti() {
+            const ctx = confettiCanvas.getContext('2d');
+            ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+            let allOffScreen = true;
+            particles.forEach((p, index) => {
+                if (p.y > ctx.canvas.height) {
+                    return;
+                }
+                allOffScreen = false;
+                
+                p.y += p.speed;
+                p.speed += p.gravity;
+                p.x += Math.sin(p.y / 20) * 2;
+                p.rotation += p.spin;
+
+                ctx.save();
+                ctx.globalAlpha = p.opacity;
+                ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
+                ctx.rotate(p.rotation * Math.PI / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                ctx.restore();
+                
+                if (p.y > ctx.canvas.height * 0.8) {
+                    p.opacity -= 0.02;
+                }
+            });
+
+            if (!allOffScreen) {
+                requestAnimationFrame(animateConfetti);
+            } else {
+                 ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); // Final clear
+            }
+        }
+
+        // --- Initial Setup & Event Listeners ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Start the main timer
+            timerInterval = setInterval(updateTimer, 1000);
+            updateTimer(); // Call once immediately
+
+            // Page navigation
+            offerBtn.addEventListener('click', () => showPage('store'));
+            cartIconBtn.addEventListener('click', () => showPage('checkout'));
+            
+            checkoutForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                // Simple validation
+                if ($('#name').value.trim() === '') {
+                    // Using a custom modal/feedback would be better than alert
+                    alert('Please enter your name.'); 
+                    return;
+                }
+                // Check if a location has been set by clicking
+                if (!selectedLocation && !marker) {
+                    alert('Please set your delivery address on the map.');
+                    return;
+                }
+                showPage('success');
+            });
+            
+            // Add to cart buttons
+            $$('.add-to-cart-btn').forEach(btn => {
+                btn.addEventListener('click', addToCart);
+            });
+            
+            // Removed map placeholder click listener
+        });
+        
+    </script>
+
+</body>
+</html>
